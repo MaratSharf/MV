@@ -1,0 +1,12 @@
+{
+    "roi": {
+        "enabled": true,
+        "x": 816,
+        "y": 441,
+        "width": 314,
+        "height": 560
+    },
+    "video_path": "C:/proj/python/tvrus_openCV/video/2.mp4",
+    "video_width": 1936,
+    "video_height": 1068
+}

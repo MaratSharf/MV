@@ -1,0 +1,30 @@
+{
+    "_comment": "Конфигурация Line Tracker - Контроль ширины полосы мастики",
+    "main": {
+        "_comment": "Основные настройки",
+        "use_video_file": true,
+        "video_file_path": "C:/proj/python/tvrus_openCV/video/2.mp4",
+        "expected_line_width_cm": 3.0,
+        "expected_line_width_px": 150,
+        "width_tolerance_percent": 20
+    },
+    "processing": {
+        "_comment": "Параметры обработки изображения",
+        "threshold_value": 100,
+        "min_line_area": 500,
+        "min_line_height": 100
+    },
+    "glare_filter": {
+        "_comment": "Фильтр бликов",
+        "enable_glare_filter": false,
+        "glare_threshold": 220,
+        "min_glare_area": 100,
+        "glare_kernel_size": 5
+    },
+    "output": {
+        "_comment": "Сохранение видео",
+        "save_output_video": true,
+        "output_video_path": "video/output_result.avi",
+        "output_fps_scale": 1.0
+    }
+}

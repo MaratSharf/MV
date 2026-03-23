@@ -1,0 +1,22 @@
+# Video files (large)
+video/*.mp4
+video/*.avi
+
+# Log files
+logs/*.log
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

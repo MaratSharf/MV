@@ -24,7 +24,7 @@ from trackers import LineTracker
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'line-tracker-secret-key'
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode='eventlet')
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 
 # Глобальное состояние
 state = {
@@ -101,6 +101,9 @@ def video_stream_loop():
             
             state['last_result'] = result
             state['error'] = None
+            
+            # Небольшая задержка для контроля FPS
+            time.sleep(0.033)  # ~30 FPS
             
         except Exception as e:
             state['error'] = str(e)

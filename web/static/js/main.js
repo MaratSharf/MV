@@ -5,6 +5,7 @@ let isRunning = false;
 
 // Инициализация при загрузке
 document.addEventListener('DOMContentLoaded', function() {
+    console.log('[JS] Страница загружена');
     initSocket();
     updateStatus();
 });
@@ -14,20 +15,22 @@ function initSocket() {
     socket = io();
     
     socket.on('connect', function() {
-        console.log('Подключено к серверу');
+        console.log('[WS] Подключено к серверу');
         showNotification('Подключено к серверу', 'success');
     });
     
     socket.on('disconnect', function() {
-        console.log('Отключено от сервера');
+        console.log('[WS] Отключено от сервера');
         showNotification('Отключено от сервера', 'error');
     });
     
     socket.on('video_frame', function(data) {
+        console.log('[WS] Получен кадр:', data.status);
         updateVideoFrame(data);
     });
     
     socket.on('stats_update', function(data) {
+        console.log('[WS] Статистика:', data);
         updateStats(data);
     });
 }
@@ -35,12 +38,23 @@ function initSocket() {
 // Обновление видео кадра
 function updateVideoFrame(data) {
     const img = document.getElementById('video-stream');
-    img.src = 'data:image/jpeg;base64,' + data.frame;
+    if (!img) {
+        console.error('[JS] Элемент video-stream не найден');
+        return;
+    }
     
+    if (!data.frame) {
+        console.warn('[JS] Пустой кадр в данных');
+        return;
+    }
+    
+    img.src = 'data:image/jpeg;base64,' + data.frame;
+    console.log('[JS] Кадр отображён');
+
     // Обновление статуса
     const overlay = document.getElementById('status-overlay');
     const statusText = document.getElementById('status-text');
-    
+
     if (data.is_valid) {
         overlay.className = 'status-overlay ok';
         statusText.textContent = data.status;
@@ -50,7 +64,7 @@ function updateVideoFrame(data) {
     } else {
         overlay.className = 'status-overlay hidden';
     }
-    
+
     // Обновление информации о ширине
     document.getElementById('info-width-px').textContent = data.width_px || '--';
     document.getElementById('info-width-cm').textContent = 
@@ -74,9 +88,11 @@ function updateStats(data) {
 
 // Запуск обработки
 async function startProcessing() {
+    console.log('[JS] Запуск обработки...');
     try {
         const response = await fetch('/api/start', { method: 'POST' });
         const data = await response.json();
+        console.log('[JS] Ответ сервера:', data);
         
         if (data.success) {
             isRunning = true;
@@ -87,15 +103,18 @@ async function startProcessing() {
             showNotification('Ошибка: ' + data.error, 'error');
         }
     } catch (e) {
+        console.error('[JS] Ошибка запуска:', e);
         showNotification('Ошибка соединения: ' + e.message, 'error');
     }
 }
 
 // Остановка обработки
 async function stopProcessing() {
+    console.log('[JS] Остановка обработки...');
     try {
         const response = await fetch('/api/stop', { method: 'POST' });
         const data = await response.json();
+        console.log('[JS] Ответ сервера:', data);
         
         if (data.success) {
             isRunning = false;
@@ -106,6 +125,7 @@ async function stopProcessing() {
             showNotification('Ошибка: ' + data.error, 'error');
         }
     } catch (e) {
+        console.error('[JS] Ошибка остановки:', e);
         showNotification('Ошибка соединения: ' + e.message, 'error');
     }
 }
@@ -173,7 +193,7 @@ async function updateStatus() {
         document.getElementById('info-status').textContent = 
             data.running ? '▶️ Запущено' : '⏹️ Остановлено';
     } catch (e) {
-        console.error('Ошибка получения статуса:', e);
+        console.error('[JS] Ошибка получения статуса:', e);
     }
 }
 

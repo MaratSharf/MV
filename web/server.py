@@ -137,6 +137,12 @@ def index():
     return render_template('index.html')
 
 
+@app.route('/favicon.ico')
+def favicon():
+    """Favicon - возвращает пустую заглушку"""
+    return '', 204
+
+
 @app.route('/config')
 def config_page():
     """Страница конфигурации"""

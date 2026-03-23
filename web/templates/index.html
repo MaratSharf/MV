@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Line Tracker v3.0 - Главная</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">
+            <h1>📷 Line Tracker v3.0</h1>
+        </div>
+        <div class="nav-links">
+            <a href="/" class="active">📊 Главная</a>
+            <a href="/config">⚙️ Конфигурация</a>
+            <a href="/stats">📈 Статистика</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        <div class="video-section">
+            <div class="video-container">
+                <img id="video-stream" alt="Видеопоток" />
+                <div id="status-overlay" class="status-overlay hidden">
+                    <span id="status-text">NO LINE</span>
+                </div>
+            </div>
+            
+            <div class="controls">
+                <button id="btn-start" class="btn btn-success" onclick="startProcessing()">
+                    ▶️ Запустить
+                </button>
+                <button id="btn-stop" class="btn btn-danger" onclick="stopProcessing()" disabled>
+                    ⏹️ Остановить
+                </button>
+                <button id="btn-reset" class="btn btn-warning" onclick="resetDefects()">
+                    🔄 Сброс
+                </button>
+                <button id="btn-export" class="btn btn-info" onclick="exportDefects()">
+                    📥 Экспорт CSV
+                </button>
+            </div>
+        </div>
+
+        <div class="stats-section">
+            <div class="stat-card">
+                <div class="stat-icon">📊</div>
+                <div class="stat-info">
+                    <div class="stat-label">FPS</div>
+                    <div class="stat-value" id="stat-fps">0</div>
+                </div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-icon">🎬</div>
+                <div class="stat-info">
+                    <div class="stat-label">Кадры</div>
+                    <div class="stat-value" id="stat-frames">0</div>
+                </div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-icon">⚠️</div>
+                <div class="stat-info">
+                    <div class="stat-label">Дефекты</div>
+                    <div class="stat-value" id="stat-defects">0</div>
+                </div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-icon">📏</div>
+                <div class="stat-info">
+                    <div class="stat-label">Ширина</div>
+                    <div class="stat-value" id="stat-width">--</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-section">
+            <h2>📋 Текущее состояние</h2>
+            <table class="info-table">
+                <tr>
+                    <td>Статус:</td>
+                    <td id="info-status">⏹️ Остановлено</td>
+                </tr>
+                <tr>
+                    <td>Линия:</td>
+                    <td id="info-line">Нет данных</td>
+                </tr>
+                <tr>
+                    <td>Ширина (px):</td>
+                    <td id="info-width-px">--</td>
+                </tr>
+                <tr>
+                    <td>Ширина (cm):</td>
+                    <td id="info-width-cm">--</td>
+                </tr>
+                <tr>
+                    <td>Результат:</td>
+                    <td id="info-result">--</td>
+                </tr>
+            </table>
+        </div>
+    </main>
+
+    <footer>
+        <p>Line Tracker v3.0 | <a href="/config">Настройки</a> | <a href="/stats">Статистика</a></p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

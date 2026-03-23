@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Line Tracker v3.0 - Статистика</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">
+            <h1>📷 Line Tracker v3.0</h1>
+        </div>
+        <div class="nav-links">
+            <a href="/">📊 Главная</a>
+            <a href="/config">⚙️ Конфигурация</a>
+            <a href="/stats" class="active">📈 Статистика</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        <h2>📈 Статистика дефектов</h2>
+        <p class="mb-4">История обнаруженных дефектов и анализ качества</p>
+
+        <div class="controls mb-4">
+            <button class="btn btn-success" onclick="loadDefects()">🔄 Обновить</button>
+            <button class="btn btn-info" onclick="exportDefects()">📥 Экспорт CSV</button>
+            <button class="btn btn-warning" onclick="clearHistory()">🗑️ Очистить историю</button>
+        </div>
+
+        <div class="stats-grid">
+            <!-- Сводная статистика -->
+            <div class="chart-container">
+                <h3>📊 Сводная статистика</h3>
+                <div id="summary-stats" style="margin-top: 1rem;">
+                    <table class="info-table">
+                        <tr>
+                            <td>Всего дефектов:</td>
+                            <td id="total-defects">0</td>
+                        </tr>
+                        <tr>
+                            <td>Слишком узкая линия:</td>
+                            <td id="too-narrow-count">0</td>
+                        </tr>
+                        <tr>
+                            <td>Слишком широкая линия:</td>
+                            <td id="too-wide-count">0</td>
+                        </tr>
+                        <tr>
+                            <td>Прерывания линии:</td>
+                            <td id="line-lost-count">0</td>
+                        </tr>
+                        <tr>
+                            <td>Последний дефект:</td>
+                            <td id="last-defect-time">--</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- График дефектов по времени -->
+            <div class="chart-container">
+                <h3>📉 Дефекты по времени</h3>
+                <canvas id="defects-chart"></canvas>
+            </div>
+
+            <!-- Распределение по типам -->
+            <div class="chart-container">
+                <h3>🔵 Распределение по типам</h3>
+                <canvas id="type-chart"></canvas>
+            </div>
+
+            <!-- Гистограмма ширины -->
+            <div class="chart-container">
+                <h3>📏 Распределение ширины</h3>
+                <canvas id="width-chart"></canvas>
+            </div>
+        </div>
+
+        <!-- Таблица дефектов -->
+        <div class="info-section" style="margin-top: 2rem;">
+            <h3>📋 Журнал дефектов</h3>
+            <div style="overflow-x: auto;">
+                <table class="info-table" id="defects-table">
+                    <thead>
+                        <tr>
+                            <th>№</th>
+                            <th>Время</th>
+                            <th>Тип</th>
+                            <th>Ширина (px)</th>
+                            <th>Ширина (cm)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="defects-tbody">
+                        <tr><td colspan="5" style="text-align: center;">Нет данных</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>Line Tracker v3.0 | <a href="/">Главная</a> | <a href="/config">Конфигурация</a></p>
+    </footer>
+
+    <script>
+        let defectsChart = null;
+        let typeChart = null;
+        let widthChart = null;
+        let defectsData = [];
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDefects();
+        });
+
+        // Загрузка данных о дефектах
+        async function loadDefects() {
+            try {
+                const response = await fetch('/api/defects');
+                defectsData = await response.json();
+                
+                updateSummary();
+                updateDefectsTable();
+                updateCharts();
+                
+                showNotification('Данные обновлены', 'success');
+            } catch (e) {
+                // Если API ещё не реализовано, показываем заглушку
+                showNotification('Статистика доступна после запуска обработки', 'warning');
+            }
+        }
+
+        // Обновление сводной статистики
+        function updateSummary() {
+            const total = defectsData.length;
+            const tooNarrow = defectsData.filter(d => d.type === 'TOO NARROW').length;
+            const tooWide = defectsData.filter(d => d.type === 'TOO WIDE').length;
+            const lineLost = defectsData.filter(d => d.type === 'LINE LOST').length;
+            const lastDefect = defectsData.length > 0 ? defectsData[defectsData.length - 1] : null;
+
+            document.getElementById('total-defects').textContent = total;
+            document.getElementById('too-narrow-count').textContent = tooNarrow;
+            document.getElementById('too-wide-count').textContent = tooWide;
+            document.getElementById('line-lost-count').textContent = lineLost;
+            
+            if (lastDefect) {
+                const time = new Date(lastDefect.datetime).toLocaleString('ru-RU');
+                document.getElementById('last-defect-time').textContent = time;
+            } else {
+                document.getElementById('last-defect-time').textContent = '--';
+            }
+        }
+
+        // Обновление таблицы дефектов
+        function updateDefectsTable() {
+            const tbody = document.getElementById('defects-tbody');
+            
+            if (defectsData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">Нет данных</td></tr>';
+                return;
+            }
+            
+            // Показываем последние 50 дефектов
+            const recent = defectsData.slice(-50).reverse();
+            const config = {
+                expected_line_width_px: 100,
+                expected_line_width_cm: 3.0
+            };
+            
+            tbody.innerHTML = recent.map((d, i) => `
+                <tr>
+                    <td>${defectsData.indexOf(d) + 1}</td>
+                    <td>${new Date(d.datetime).toLocaleString('ru-RU')}</td>
+                    <td>${d.type}</td>
+                    <td>${d.width_px || '--'}</td>
+                    <td>${d.width_px ? (d.width_px * config.expected_line_width_cm / config.expected_line_width_px).toFixed(2) : '--'}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Обновление графиков
+        function updateCharts() {
+            updateDefectsChart();
+            updateTypeChart();
+            updateWidthChart();
+        }
+
+        // График дефектов по времени
+        function updateDefectsChart() {
+            const ctx = document.getElementById('defects-chart');
+            if (!ctx) return;
+            
+            // Группировка по времени (каждые 5 минут)
+            const timeGroups = {};
+            defectsData.forEach(d => {
+                const date = new Date(d.datetime);
+                const key = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+                timeGroups[key] = (timeGroups[key] || 0) + 1;
+            });
+            
+            const labels = Object.keys(timeGroups);
+            const data = Object.values(timeGroups);
+            
+            if (defectsChart) defectsChart.destroy();
+            
+            defectsChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Дефекты',
+                        data: data,
+                        borderColor: '#f44336',
+                        backgroundColor: 'rgba(244, 67, 54, 0.2)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { color: '#aaa' } },
+                        x: { ticks: { color: '#aaa' } }
+                    }
+                }
+            });
+        }
+
+        // Круговая диаграмма типов
+        function updateTypeChart() {
+            const ctx = document.getElementById('type-chart');
+            if (!ctx) return;
+            
+            const types = {
+                'TOO NARROW': 0,
+                'TOO WIDE': 0,
+                'LINE LOST': 0
+            };
+            
+            defectsData.forEach(d => {
+                if (types[d.type] !== undefined) types[d.type]++;
+            });
+            
+            if (typeChart) typeChart.destroy();
+            
+            typeChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(types),
+                    datasets: [{
+                        data: Object.values(types),
+                        backgroundColor: ['#ff9800', '#f44336', '#9c27b0']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: '#aaa' } }
+                    }
+                }
+            });
+        }
+
+        // Гистограмма ширины
+        function updateWidthChart() {
+            const ctx = document.getElementById('width-chart');
+            if (!ctx) return;
+            
+            // Фильтруем дефекты с шириной
+            const withWidth = defectsData.filter(d => d.width_px !== null);
+            
+            // Группировка по диапазонам
+            const ranges = {
+                '< 80px': 0,
+                '80-100px': 0,
+                '100-120px': 0,
+                '> 120px': 0
+            };
+            
+            withWidth.forEach(d => {
+                if (d.width_px < 80) ranges['< 80px']++;
+                else if (d.width_px < 100) ranges['80-100px']++;
+                else if (d.width_px < 120) ranges['100-120px']++;
+                else ranges['> 120px']++;
+            });
+            
+            if (widthChart) widthChart.destroy();
+            
+            widthChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(ranges),
+                    datasets: [{
+                        label: 'Количество',
+                        data: Object.values(ranges),
+                        backgroundColor: 'rgba(33, 150, 243, 0.7)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { color: '#aaa' } },
+                        x: { ticks: { color: '#aaa' } }
+                    }
+                }
+            });
+        }
+
+        // Экспорт дефектов
+        async function exportDefects() {
+            try {
+                const response = await fetch('/api/export', { method: 'POST' });
+                const data = await response.json();
+                
+                if (data.success) {
+                    showNotification('Дефекты экспортированы: ' + data.filepath, 'success');
+                } else {
+                    showNotification('Ошибка: ' + data.error, 'error');
+                }
+            } catch (e) {
+                showNotification('Ошибка: ' + e.message, 'error');
+            }
+        }
+
+        // Очистка истории
+        function clearHistory() {
+            if (confirm('Вы уверены, что хотите очистить историю дефектов?')) {
+                defectsData = [];
+                updateSummary();
+                updateDefectsTable();
+                updateCharts();
+                showNotification('История очищена', 'success');
+            }
+        }
+
+        // Уведомления
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            setTimeout(() => notification.remove(), 3000);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Line Tracker v3.0 - Конфигурация</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">
+            <h1>📷 Line Tracker v3.0</h1>
+        </div>
+        <div class="nav-links">
+            <a href="/">📊 Главная</a>
+            <a href="/config" class="active">⚙️ Конфигурация</a>
+            <a href="/stats">📈 Статистика</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        <h2>⚙️ Настройки системы</h2>
+        <p class="mb-4">Измените параметры и нажмите "Сохранить" для применения</p>
+
+        <form id="config-form" onsubmit="saveConfig(event)">
+            <div class="config-grid">
+                <!-- Основные настройки -->
+                <div class="config-section">
+                    <h3>📁 Основные настройки</h3>
+                    
+                    <div class="form-group">
+                        <label>Источник видео</label>
+                        <select id="use_video_file" onchange="toggleVideoSource()">
+                            <option value="true">Видеофайл</option>
+                            <option value="false">Веб-камера</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group" id="video-file-group">
+                        <label>Путь к видеофайлу</label>
+                        <input type="text" id="video_file_path" placeholder="video/test.mp4">
+                        <div class="form-hint">Путь к файлу относительно корня проекта</div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Ожидаемая ширина (см)</label>
+                        <input type="number" step="0.1" id="expected_line_width_cm" value="3.0">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Ожидаемая ширина (px)</label>
+                        <input type="number" id="expected_line_width_px" value="100">
+                        <div class="form-hint">Для калибровки: запустите программу и посмотрите значение Width</div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Допуск ширины (%)</label>
+                        <input type="number" id="width_tolerance_percent" value="20">
+                        <div class="form-hint">±% от ожидаемой ширины</div>
+                    </div>
+                </div>
+
+                <!-- Обработка -->
+                <div class="config-section">
+                    <h3>⚙️ Обработка изображений</h3>
+                    
+                    <div class="form-group">
+                        <label>Порог бинаризации (0-255)</label>
+                        <input type="number" min="0" max="255" id="threshold_value" value="70">
+                        <div class="form-hint">↑ больше = чувствительнее к тёмным областям</div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Мин. площадь контура</label>
+                        <input type="number" id="min_line_area" value="500">
+                        <div class="form-hint">↑ больше = игнорировать мелкий шум</div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Мин. высота линии</label>
+                        <input type="number" id="min_line_height" value="100">
+                        <div class="form-hint">↑ больше = только длинные линии</div>
+                    </div>
+                </div>
+
+                <!-- Фильтр бликов -->
+                <div class="config-section">
+                    <h3>💡 Фильтр бликов</h3>
+                    
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="enable_glare_filter" checked>
+                            Включить фильтр бликов
+                        </label>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Порог яркости бликов (0-255)</label>
+                        <input type="number" min="0" max="255" id="glare_threshold" value="220">
+                        <div class="form-hint">↓ меньше = больше областей считается бликами</div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Мин. площадь блика</label>
+                        <input type="number" id="min_glare_area" value="100">
+                        <div class="form-hint">↓ меньше = удалять мелкие блики</div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Размер ядра (3-9, нечётное)</label>
+                        <input type="number" min="3" max="9" step="2" id="glare_kernel_size" value="5">
+                        <div class="form-hint">↑ больше = объединять соседние блики</div>
+                    </div>
+                </div>
+
+                <!-- Выходные данные -->
+                <div class="config-section">
+                    <h3>💾 Выходные данные</h3>
+                    
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="save_output_video">
+                            Сохранять видео
+                        </label>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Путь к выходному файлу</label>
+                        <input type="text" id="output_video_path" value="video/output_result.avi">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Масштаб FPS</label>
+                        <input type="number" step="0.1" id="output_fps_scale" value="1.0">
+                        <div class="form-hint">1.0 = как в исходном, 0.5 = половина</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls" style="margin-top: 2rem;">
+                <button type="submit" class="btn btn-success">💾 Сохранить</button>
+                <button type="button" class="btn btn-warning" onclick="loadConfig()">🔄 Загрузить</button>
+                <button type="button" class="btn btn-info" onclick="resetToDefaults()">⚙️ По умолчанию</button>
+            </div>
+        </form>
+    </main>
+
+    <footer>
+        <p>Line Tracker v3.0 | <a href="/">Главная</a> | <a href="/stats">Статистика</a></p>
+    </footer>
+
+    <script>
+        // Загрузка конфигурации при старте
+        document.addEventListener('DOMContentLoaded', loadConfig);
+
+        // Загрузка конфигурации с сервера
+        async function loadConfig() {
+            try {
+                const response = await fetch('/api/config');
+                const config = await response.json();
+                
+                // Основные настройки
+                document.getElementById('use_video_file').value = config.main.use_video_file.toString();
+                document.getElementById('video_file_path').value = config.main.video_file_path;
+                document.getElementById('expected_line_width_cm').value = config.main.expected_line_width_cm;
+                document.getElementById('expected_line_width_px').value = config.main.expected_line_width_px;
+                document.getElementById('width_tolerance_percent').value = config.main.width_tolerance_percent;
+                
+                // Обработка
+                document.getElementById('threshold_value').value = config.processing.threshold_value;
+                document.getElementById('min_line_area').value = config.processing.min_line_area;
+                document.getElementById('min_line_height').value = config.processing.min_line_height;
+                
+                // Фильтр бликов
+                document.getElementById('enable_glare_filter').checked = config.glare_filter.enable_glare_filter;
+                document.getElementById('glare_threshold').value = config.glare_filter.glare_threshold;
+                document.getElementById('min_glare_area').value = config.glare_filter.min_glare_area;
+                document.getElementById('glare_kernel_size').value = config.glare_filter.glare_kernel_size;
+                
+                // Выходные данные
+                document.getElementById('save_output_video').checked = config.output.save_output_video;
+                document.getElementById('output_video_path').value = config.output.output_video_path;
+                document.getElementById('output_fps_scale').value = config.output.output_fps_scale;
+                
+                toggleVideoSource();
+                showNotification('Конфигурация загружена', 'success');
+            } catch (e) {
+                showNotification('Ошибка загрузки: ' + e.message, 'error');
+            }
+        }
+
+        // Сохранение конфигурации
+        async function saveConfig(event) {
+            event.preventDefault();
+            
+            const config = {
+                main: {
+                    use_video_file: document.getElementById('use_video_file').value === 'true',
+                    video_file_path: document.getElementById('video_file_path').value,
+                    expected_line_width_cm: parseFloat(document.getElementById('expected_line_width_cm').value),
+                    expected_line_width_px: parseInt(document.getElementById('expected_line_width_px').value),
+                    width_tolerance_percent: parseInt(document.getElementById('width_tolerance_percent').value)
+                },
+                processing: {
+                    threshold_value: parseInt(document.getElementById('threshold_value').value),
+                    min_line_area: parseInt(document.getElementById('min_line_area').value),
+                    min_line_height: parseInt(document.getElementById('min_line_height').value)
+                },
+                glare_filter: {
+                    enable_glare_filter: document.getElementById('enable_glare_filter').checked,
+                    glare_threshold: parseInt(document.getElementById('glare_threshold').value),
+                    min_glare_area: parseInt(document.getElementById('min_glare_area').value),
+                    glare_kernel_size: parseInt(document.getElementById('glare_kernel_size').value)
+                },
+                output: {
+                    save_output_video: document.getElementById('save_output_video').checked,
+                    output_video_path: document.getElementById('output_video_path').value,
+                    output_fps_scale: parseFloat(document.getElementById('output_fps_scale').value)
+                }
+            };
+            
+            try {
+                const response = await fetch('/api/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(config)
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showNotification('Конфигурация сохранена', 'success');
+                } else {
+                    showNotification('Ошибка: ' + data.error, 'error');
+                }
+            } catch (e) {
+                showNotification('Ошибка соединения: ' + e.message, 'error');
+            }
+        }
+
+        // Сброс к значениям по умолчанию
+        function resetToDefaults() {
+            document.getElementById('use_video_file').value = 'true';
+            document.getElementById('video_file_path').value = 'video/test.mp4';
+            document.getElementById('expected_line_width_cm').value = '3.0';
+            document.getElementById('expected_line_width_px').value = '100';
+            document.getElementById('width_tolerance_percent').value = '20';
+            document.getElementById('threshold_value').value = '70';
+            document.getElementById('min_line_area').value = '500';
+            document.getElementById('min_line_height').value = '100';
+            document.getElementById('enable_glare_filter').checked = true;
+            document.getElementById('glare_threshold').value = '220';
+            document.getElementById('min_glare_area').value = '100';
+            document.getElementById('glare_kernel_size').value = '5';
+            document.getElementById('save_output_video').checked = true;
+            document.getElementById('output_video_path').value = 'video/output_result.avi';
+            document.getElementById('output_fps_scale').value = '1.0';
+            
+            toggleVideoSource();
+            showNotification('Настройки сброшены к значениям по умолчанию', 'success');
+        }
+
+        // Переключение источника видео
+        function toggleVideoSource() {
+            const useVideo = document.getElementById('use_video_file').value === 'true';
+            const videoFileGroup = document.getElementById('video-file-group');
+            videoFileGroup.style.display = useVideo ? 'block' : 'none';
+        }
+
+        // Уведомления
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            setTimeout(() => notification.remove(), 3000);
+        }
+    </script>
+</body>
+</html>

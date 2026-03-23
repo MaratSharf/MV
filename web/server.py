@@ -40,7 +40,8 @@ state = {
         'defects_count': 0,
         'start_time': None
     },
-    'last_result': None
+    'last_result': None,
+    'error': None
 }
 
 
@@ -50,53 +51,61 @@ def video_stream_loop():
     fps_start = time.time()
     fps_count = 0
     
+    print("[VIDEO] Запуск потока обработки")
+    
     while state['running']:
-        ret, frame = state['cap'].read()
-        if not ret:
-            # Конец видео - перезапуск
-            state['cap'].set(cv2.CAP_PROP_POS_FRAMES, 0)
-            continue
-        
-        # Обработка
-        result, binary, glare_mask = state['detector'].process(frame)
-        state['tracker'].update(result)
-        
-        # Отрисовка результатов на кадре
-        display_frame = draw_results(frame, result, state['tracker'].state)
-        
-        # Кодирование в JPEG
-        _, buffer = cv2.imencode('.jpg', display_frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
-        frame_base64 = base64.b64encode(buffer).decode('utf-8')
-        
-        # Отправка через WebSocket
-        socketio.emit('video_frame', {
-            'frame': frame_base64,
-            'width_px': result.width_px if result.detected else None,
-            'width_cm': result.width_cm if result.detected else None,
-            'status': result.status,
-            'is_valid': result.is_valid if result.detected else False
-        })
-        
-        # Обновление статистики
-        frame_count += 1
-        fps_count += 1
-        current_time = time.time()
-        
-        if current_time - fps_start >= 1.0:
-            fps = fps_count / (current_time - fps_start)
-            state['stats']['fps'] = round(fps, 1)
-            state['stats']['frame_count'] = frame_count
-            state['stats']['defects_count'] = state['tracker'].state.defects_count
-            fps_count = 0
-            fps_start = current_time
+        try:
+            ret, frame = state['cap'].read()
+            if not ret:
+                # Конец видео - перезапуск
+                print("[VIDEO] Конец видео, перезапуск")
+                state['cap'].set(cv2.CAP_PROP_POS_FRAMES, 0)
+                continue
             
-            # Отправка статистики
-            socketio.emit('stats_update', state['stats'])
-        
-        state['last_result'] = result
-        
-        # Задержка для контроля FPS
-        time.sleep(0.033)  # ~30 FPS
+            # Обработка
+            result, binary, glare_mask = state['detector'].process(frame)
+            state['tracker'].update(result)
+            
+            # Отрисовка результатов на кадре
+            display_frame = draw_results(frame, result, state['tracker'].state)
+            
+            # Кодирование в JPEG
+            _, buffer = cv2.imencode('.jpg', display_frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
+            frame_base64 = base64.b64encode(buffer).decode('utf-8')
+            
+            # Отправка через WebSocket
+            socketio.emit('video_frame', {
+                'frame': frame_base64,
+                'width_px': result.width_px if result.detected else None,
+                'width_cm': result.width_cm if result.detected else None,
+                'status': result.status,
+                'is_valid': result.is_valid if result.detected else False
+            })
+            
+            # Обновление статистики
+            frame_count += 1
+            fps_count += 1
+            current_time = time.time()
+            
+            if current_time - fps_start >= 1.0:
+                fps = fps_count / (current_time - fps_start)
+                state['stats']['fps'] = round(fps, 1)
+                state['stats']['frame_count'] = frame_count
+                state['stats']['defects_count'] = state['tracker'].state.defects_count
+                fps_count = 0
+                fps_start = current_time
+                
+                # Отправка статистики
+                socketio.emit('stats_update', state['stats'])
+                print(f"[VIDEO] FPS: {state['stats']['fps']}, Кадры: {state['stats']['frame_count']}")
+            
+            state['last_result'] = result
+            state['error'] = None
+            
+        except Exception as e:
+            state['error'] = str(e)
+            print(f"[VIDEO] Ошибка: {e}")
+            time.sleep(1)
 
 
 def draw_results(frame, result, track_state):
@@ -236,6 +245,9 @@ def api_start():
     try:
         config = Config.get()
         
+        print(f"[START] use_video_file={config.main.use_video_file}")
+        print(f"[START] video_path={config.main.video_file_path}")
+        
         # Инициализация компонентов
         state['detector'] = LineDetector(
             threshold_value=config.processing.threshold_value,
@@ -255,11 +267,21 @@ def api_start():
         # Открытие видео
         if config.main.use_video_file:
             state['cap'] = cv2.VideoCapture(config.main.video_file_path)
+            print(f"[START] Открытие файла: {config.main.video_file_path}")
         else:
             state['cap'] = cv2.VideoCapture(0)
+            print("[START] Открытие камеры 0")
         
         if not state['cap'].isOpened():
+            print("[START] НЕ УДАЛОСЬ ОТКРЫТЬ ВИДЕО")
             return jsonify({'success': False, 'error': 'Не удалось открыть видео'})
+        
+        # Информация о видео
+        width = int(state['cap'].get(cv2.CAP_PROP_FRAME_WIDTH))
+        height = int(state['cap'].get(cv2.CAP_PROP_FRAME_HEIGHT))
+        fps = state['cap'].get(cv2.CAP_PROP_FPS)
+        total = int(state['cap'].get(cv2.CAP_PROP_FRAME_COUNT))
+        print(f"[START] Видео: {width}x{height}, {fps:.1f} FPS, {total} кадров")
         
         # Сброс статистики
         state['stats'] = {
@@ -273,10 +295,12 @@ def api_start():
         state['running'] = True
         state['thread'] = threading.Thread(target=video_stream_loop, daemon=True)
         state['thread'].start()
+        print("[START] Поток запущен")
         
         return jsonify({'success': True, 'message': 'Запущено'})
     
     except Exception as e:
+        print(f"[START] Ошибка: {e}")
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
